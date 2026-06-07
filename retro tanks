@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>WoT: Стальная Сила | 100% РАБОЧАЯ ВЕРСИЯ</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+        body { overflow: hidden; font-family: 'Segoe UI', 'Impact', sans-serif; background: #0a0f0c; color: white; touch-action: none; }
+        
+        .game-ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: clamp(8px, 2vw, 20px);
+        }
+        
+        .top-panel {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: clamp(40px, 8vw, 80px);
+            padding: clamp(6px, 1.5vw, 12px) clamp(15px, 4vw, 30px);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: clamp(8px, 2vw, 15px);
+            border: 1px solid #e6b422;
+            box-shadow: 0 0 15px rgba(0,0,0,0.5);
+            font-weight: bold;
+            font-size: clamp(12px, 3vw, 16px);
+        }
+        
+        .player-badge { background: #2a2a1acc; padding: clamp(4px, 1.5vw, 8px) clamp(12px, 3vw, 20px); border-radius: 40px; display: flex; gap: clamp(6px, 2vw, 12px); border-left: 4px solid #ffaa33; }
+        .nickname { color: #ffcc55; }
+        .resources { display: flex; gap: clamp(10px, 3vw, 20px); }
+        .resource { background: #1a2a0acc; padding: clamp(3px, 1vw, 6px) clamp(10px, 3vw, 18px); border-radius: 32px; display: flex; align-items: center; gap: clamp(4px, 1.5vw, 8px); }
+        .nation-selector { display: flex; gap: clamp(4px, 1.5vw, 8px); background: #1a1a0acc; padding: clamp(3px, 1vw, 6px) clamp(10px, 3vw, 15px); border-radius: 50px; }
+        .nation-btn { background: none; border: none; padding: clamp(3px, 1vw, 6px) clamp(10px, 2vw, 15px); border-radius: 30px; cursor: pointer; color: white; font-weight: bold; transition: 0.2s; font-size: clamp(11px, 2.5vw, 14px); }
+        .nation-btn.active { background: #e6b422; color: #1a1a0a; box-shadow: 0 0 8px gold; }
+        .active-tank-card { background: #3a2a1acc; padding: clamp(4px, 1.5vw, 8px) clamp(15px, 4vw, 25px); border-radius: 40px; display: flex; align-items: center; gap: clamp(6px, 2vw, 12px); border-right: 3px solid gold; }
+        .btn { pointer-events: auto; background: radial-gradient(circle at 30% 20%, #f5a623, #c97d10); border: none; font-size: clamp(11px, 2.5vw, 14px); font-weight: bold; padding: clamp(6px, 1.5vw, 10px) clamp(18px, 5vw, 28px); border-radius: 60px; color: white; cursor: pointer; transition: 0.2s; box-shadow: 0 4px 0 #7a3e0a; font-family: inherit; text-transform: uppercase; letter-spacing: 1px; }
+        .btn-secondary { background: radial-gradient(circle at 30% 20%, #4a7a3a, #2a5a1a); box-shadow: 0 4px 0 #1a3a0a; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #7a3e0a; }
+        @media (hover: hover) { .btn:hover { transform: translateY(-2px); filter: brightness(1.05); } }
+        
+        .center-timer {
+            position: absolute;
+            top: clamp(60px, 10vh, 100px);
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000000cc;
+            backdrop-filter: blur(12px);
+            padding: clamp(8px, 2vw, 12px) clamp(20px, 5vw, 32px);
+            border-radius: 60px;
+            font-size: clamp(1.5rem, 5vw, 2.2rem);
+            font-family: monospace;
+            font-weight: bold;
+            color: #f2c94c;
+            letter-spacing: 4px;
+            border: 2px solid #e6b422;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            z-index: 50;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        
+        .battle-hud { position: absolute; bottom: clamp(15px, 3vh, 25px); left: clamp(15px, 3vw, 20px); pointer-events: none; z-index: 25; }
+        .hp-panel { background: #0c0f0add; backdrop-filter: blur(8px); padding: clamp(6px, 1.5vw, 10px) clamp(15px, 4vw, 24px); border-radius: 40px; border-left: 5px solid #e34d2c; font-weight: bold; font-size: clamp(12px, 3vw, 16px); }
+        
+        .mobile-controls { position: absolute; bottom: 20px; right: 20px; background: rgba(0,0,0,0.5); border-radius: 30px; padding: 5px 12px; font-size: 10px; color: #aaa; pointer-events: none; z-index: 30; }
+        
+        .minimap {
+            position: absolute;
+            bottom: clamp(15px, 3vh, 20px);
+            right: clamp(15px, 3vw, 20px);
+            width: clamp(120px, 20vw, 200px);
+            height: clamp(120px, 20vw, 200px);
+            background: rgba(0,0,0,0.7);
+            border-radius: 16px;
+            border: 2px solid #e6b422;
+            z-index: 30;
+            pointer-events: auto;
+        }
+        .minimap canvas { width: 100%; height: 100%; border-radius: 14px; }
+        .minimap-hint { position: absolute; bottom: 5px; right: 5px; background: rgba(0,0,0,0.5); padding: 2px 6px; border-radius: 10px; font-size: 8px; }
+        
+        .modal-reg, .tree-modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.94);
+            backdrop-filter: blur(14px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            pointer-events: auto;
+        }
+        .reg-card, .tree-window {
+            background: #1e2a1a;
+            border-radius: clamp(30px, 8vw, 60px);
+            padding: clamp(20px, 6vw, 40px);
+            text-align: center;
+            border: 2px solid #e6b422;
+            width: min(90%, 340px);
+        }
+        .tree-window { width: min(95%, 1000px); max-height: 80vh; overflow-y: auto; text-align: left; padding: clamp(15px, 4vw, 25px); }
+        .reg-card input { width: 100%; padding: clamp(10px, 2vw, 14px); margin: 20px 0; background: #2a3a1a; border: none; border-radius: 60px; color: #ffeaac; font-size: clamp(14px, 3vw, 18px); text-align: center; outline: none; }
+        .tree-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #e6b422; padding-bottom: 10px; flex-wrap: wrap; gap: 10px; }
+        .nation-tabs { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+        .nation-tab { background: #2a3a2a; padding: 8px 20px; border-radius: 40px; cursor: pointer; }
+        .nation-tab.active { background: #e6b422; color: #1a1a0a; }
+        .tank-row { background: #2a3822; border-radius: 40px; margin-bottom: 12px; padding: clamp(10px, 2vw, 12px) clamp(15px, 3vw, 20px); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        .tiny-btn { background: #7a5a3a; border: none; padding: 6px 18px; border-radius: 50px; color: white; cursor: pointer; }
+        .tiny-btn-research { background: #3c7846; }
+        .owned-label { background: #4c7a34; padding: 5px 15px; border-radius: 30px; }
+        .close-tree { background: #8a2a2a; padding: 6px 20px; border-radius: 40px; cursor: pointer; border: none; color: white; }
+        .music-btn { position: absolute; bottom: clamp(15px, 2vh, 20px); left: clamp(15px, 2vw, 20px); pointer-events: auto; background: #2a2f1ae0; border-radius: 50px; padding: clamp(4px, 1vw, 6px) clamp(10px, 2vw, 14px); font-size: clamp(10px, 2vw, 12px); cursor: pointer; z-index: 30; border: 1px solid gold; }
+        
+        .result-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.92);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 400;
+        }
+        .result-card {
+            width: min(90%, 520px);
+            background: linear-gradient(145deg, #1a2415, #0f140d);
+            border-radius: 32px;
+            border: 2px solid #e6b422;
+            overflow: hidden;
+        }
+        .result-header { padding: clamp(15px, 4vw, 25px) clamp(20px, 5vw, 30px) clamp(10px, 2vw, 15px); text-align: center; }
+        .result-header.victory { background: linear-gradient(135deg, #1a4a1a, #0a2a0a); }
+        .result-header.defeat { background: linear-gradient(135deg, #4a1a1a, #2a0a0a); }
+        .result-title { font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: bold; color: white; }
+        .reward-stats { display: flex; justify-content: space-around; padding: clamp(15px, 4vw, 20px) clamp(20px, 5vw, 30px); background: #0a0e08; flex-wrap: wrap; gap: 15px; }
+        .reward-value { font-size: clamp(1.2rem, 5vw, 2rem); font-weight: bold; color: #ffdd88; }
+        .battle-stats { padding: clamp(15px, 4vw, 20px) clamp(20px, 5vw, 30px); background: #11170e; }
+        .stat-row { display: flex; justify-content: space-between; margin: 8px 0; color: white; flex-wrap: wrap; gap: 10px; }
+        .close-result { background: #e6b422; color: #1a1a0a; border: none; width: calc(100% - 40px); margin: 0 20px 25px; padding: 12px; border-radius: 40px; font-weight: bold; cursor: pointer; font-size: 1rem; }
+        
+        @media (max-width: 768px) {
+            .top-panel { gap: 8px; }
+            .nation-selector { order: 1; width: 100%; justify-content: center; }
+            .active-tank-card { order: 2; }
+            .action-buttons { order: 3; width: 100%; justify-content: center; }
+            .player-badge { order: 0; }
+            .resources { order: 4; width: 100%; justify-content: center; }
+            .center-timer { top: 70px; font-size: 1.2rem; padding: 6px 16px; }
+            .hp-panel { font-size: 12px; padding: 6px 12px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-ui">
+        <div class="top-panel">
+            <div class="player-badge"><span>⚡</span><span class="nickname" id="nicknameUI">Аноним</span></div>
+            <div class="resources"><div class="resource">⭐ <span id="xpUI">0</span> Опыт</div><div class="resource">🪙 <span id="creditsUI">5000</span> Кредиты</div></div>
+            <div class="nation-selector" id="nationSelector">
+                <button class="nation-btn active" data-nation="ussr">🇷🇺 СССР</button>
+                <button class="nation-btn" data-nation="germany">🇩🇪 Германия</button>
+                <button class="nation-btn" data-nation="usa">🇺🇸 США</button>
+            </div>
+            <div class="active-tank-card"><span>🚀</span><strong id="currentTankNameUI">МС-1</strong></div>
+            <div class="action-buttons"><button id="battleBtn" class="btn">⚡ В БОЙ ⚡</button><button id="openTreeBtn" class="btn btn-secondary">🔧 ИССЛЕДОВАНИЯ</button></div>
+        </div>
+        <div class="battle-hud"><div class="hp-panel">❤️ Здоровье: <span id="hpValue">0</span> / <span id="maxHpValue">0</span></div></div>
+    </div>
+    <div id="centerTimer" class="center-timer">⚔️ ГОТОВ</div>
+    <div class="music-btn" id="musicToggle">🎵 Музыка</div>
+    <div class="mobile-controls">WASD / ЛКМ — стрельба</div>
+    
+    <div id="minimap" class="minimap">
+        <canvas id="minimapCanvas" width="200" height="200"></canvas>
+        <div class="minimap-hint">Нажми M</div>
+    </div>
+
+    <div id="regModal" class="modal-reg"><div class="reg-card"><h2>🎖️ РЕГИСТРАЦИЯ</h2><p>Введите позывной</p><input type="text" id="nickInput" maxlength="20" placeholder="Ваш ник"><button id="confirmRegBtn" class="btn" style="width:100%; margin-top:10px;">В БОЙ!</button></div></div>
+    <div id="treeModal" class="modal-reg" style="display: none;"><div class="tree-window"><div class="tree-header"><h2 id="treeTitle">🇷🇺 СССР: Ветка исследований</h2><button id="closeTreeBtn" class="close-tree">✖ Закрыть</button></div><div class="nation-tabs" id="treeNationTabs"></div><div id="tanksTreeList"></div></div></div>
+
+    <script src="https://yandex.ru/games/sdk/v2/sdk.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        (function(){
+            if (typeof YaGames !== 'undefined') YaGames.init().catch(e=>console.warn(e));
+            
+            const NATIONS = {
+                ussr: { name: "СССР", tankColor: 0x5a8a3a, title: "🇷🇺 СССР: Ветка исследований" },
+                germany: { name: "Германия", tankColor: 0x6a6a6a, title: "🇩🇪 Германия: Ветка исследований" },
+                usa: { name: "США", tankColor: 0xc97d10, title: "🇺🇸 США: Ветка исследований" }
+            };
+            const TANKS_BY_NATION = {
+                ussr: [{ id:0, tier:1, name:"МС-1", hpBase:250, xpCost:0, creditCost:0, prevId:null, modelType:"light" },{ id:1, tier:2, name:"БТ-2", hpBase:320, xpCost:300, creditCost:1000, prevId:0, modelType:"light" },{ id:2, tier:3, name:"Т-46", hpBase:400, xpCost:700, creditCost:2500, prevId:1, modelType:"medium" },{ id:3, tier:4, name:"Т-28", hpBase:500, xpCost:1200, creditCost:5000, prevId:2, modelType:"medium" },{ id:4, tier:5, name:"КВ-1", hpBase:650, xpCost:2000, creditCost:10000, prevId:3, modelType:"heavy" },{ id:5, tier:6, name:"Т-34-85", hpBase:780, xpCost:3000, creditCost:20000, prevId:4, modelType:"medium" },{ id:6, tier:7, name:"ИС", hpBase:920, xpCost:5000, creditCost:35000, prevId:5, modelType:"heavy" },{ id:7, tier:8, name:"ИС-3", hpBase:1150, xpCost:7000, creditCost:55000, prevId:6, modelType:"heavy" },{ id:8, tier:9, name:"Т-10", hpBase:1350, xpCost:10000, creditCost:80000, prevId:7, modelType:"heavy" },{ id:9, tier:10, name:"ИС-7", hpBase:1650, xpCost:15000, creditCost:120000, prevId:8, modelType:"heavy" }],
+                germany: [{ id:0, tier:1, name:"Leichttraktor", hpBase:240, xpCost:0, creditCost:0, prevId:null, modelType:"light" },{ id:1, tier:2, name:"Pz.II", hpBase:310, xpCost:300, creditCost:1000, prevId:0, modelType:"light" },{ id:2, tier:3, name:"Pz.III E", hpBase:390, xpCost:700, creditCost:2500, prevId:1, modelType:"medium" },{ id:3, tier:4, name:"Pz.IV H", hpBase:490, xpCost:1200, creditCost:5000, prevId:2, modelType:"medium" },{ id:4, tier:5, name:"VK 30.01 H", hpBase:640, xpCost:2000, creditCost:10000, prevId:3, modelType:"heavy" },{ id:5, tier:6, name:"VK 36.01 H", hpBase:770, xpCost:3000, creditCost:20000, prevId:4, modelType:"heavy" },{ id:6, tier:7, name:"Tiger I", hpBase:910, xpCost:5000, creditCost:35000, prevId:5, modelType:"heavy" },{ id:7, tier:8, name:"Tiger II", hpBase:1140, xpCost:7000, creditCost:55000, prevId:6, modelType:"heavy" },{ id:8, tier:9, name:"E 75", hpBase:1340, xpCost:10000, creditCost:80000, prevId:7, modelType:"heavy" },{ id:9, tier:10, name:"Maus", hpBase:1800, xpCost:15000, creditCost:120000, prevId:8, modelType:"heavy" }],
+                usa: [{ id:0, tier:1, name:"T1 Cunningham", hpBase:245, xpCost:0, creditCost:0, prevId:null, modelType:"light" },{ id:1, tier:2, name:"M2 Light", hpBase:315, xpCost:300, creditCost:1000, prevId:0, modelType:"light" },{ id:2, tier:3, name:"M2 Medium", hpBase:395, xpCost:700, creditCost:2500, prevId:1, modelType:"medium" },{ id:3, tier:4, name:"M3 Lee", hpBase:495, xpCost:1200, creditCost:5000, prevId:2, modelType:"medium" },{ id:4, tier:5, name:"M4 Sherman", hpBase:645, xpCost:2000, creditCost:10000, prevId:3, modelType:"medium" },{ id:5, tier:6, name:"M4A3E8", hpBase:775, xpCost:3000, creditCost:20000, prevId:4, modelType:"medium" },{ id:6, tier:7, name:"T20", hpBase:915, xpCost:5000, creditCost:35000, prevId:5, modelType:"medium" },{ id:7, tier:8, name:"Pershing", hpBase:1150, xpCost:7000, creditCost:55000, prevId:6, modelType:"medium" },{ id:8, tier:9, name:"M46 Patton", hpBase:1350, xpCost:10000, creditCost:80000, prevId:7, modelType:"medium" },{ id:9, tier:10, name:"M48 Patton", hpBase:1600, xpCost:15000, creditCost:120000, prevId:8, modelType:"medium" }]
+            };
+            
+            let currentNation = "ussr";
+            let currentTanksDB = TANKS_BY_NATION[currentNation];
+            let game = { nickname: null, credits: 5000, xp: 0, ownedTanks: [true, false, false, false, false, false, false, false, false, false], currentTankId: 0 };
+            let gameByNation = JSON.parse(JSON.stringify({ ussr: {...game}, germany: {...game}, usa: {...game} }));
+            
+            let scene, camera, renderer, playerTank = null, enemies = [], obstacles = [];
+            let battleActive = false, inGarage = true;
+            let battleTimer = null, countdownInterval = null, tickInterval = null;
+            let currentHp = 0, maxHp = 0, lastAttackTime = 0;
+            let lastTimestamp = 0, mouseX = 0, mouseY = 0;
+            let currentBattleStats = { damageDone: 0, hits: 0, shots: 0, enemiesKilled: 0 };
+            let isBattleStarting = false, minimapVisible = true, minimapCtx;
+            
+            let audioCtx = null, musicEnabled = true, musicLoop = null;
+            function initAudio() {
+                if(audioCtx) return;
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    window.playShoot = () => { if(!audioCtx) return; const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); osc.type = 'sawtooth'; osc.frequency.value = 130; gain.gain.value = 0.2; osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.25); osc.stop(audioCtx.currentTime + 0.25); };
+                    window.playTick = () => { if(!audioCtx) return; const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); osc.type = 'sine'; osc.frequency.value = 1600; gain.gain.value = 0.06; osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.08); osc.stop(audioCtx.currentTime + 0.08); };
+                    function playMusicLoop() { if(!musicEnabled || !audioCtx) return; const notes = [261.63, 293.66, 329.63, 261.63, 349.23, 329.63, 293.66, 261.63]; let time = audioCtx.currentTime; for(let i=0; i<20; i++) { const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); osc.type = 'sine'; osc.frequency.value = notes[i % notes.length] * 0.7; gain.gain.value = 0.05; osc.start(time); gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.4); osc.stop(time + 0.4); time += 0.5; } musicLoop = setTimeout(playMusicLoop, 12000); }
+                    playMusicLoop();
+                } catch(e) {}
+            }
+            
+            const nicknameSpan = document.getElementById('nicknameUI');
+            const xpSpan = document.getElementById('xpUI');
+            const creditsSpan = document.getElementById('creditsUI');
+            const currentTankSpan = document.getElementById('currentTankNameUI');
+            const hpSpan = document.getElementById('hpValue');
+            const maxHpSpan = document.getElementById('maxHpValue');
+            const centerTimerDiv = document.getElementById('centerTimer');
+            const regModal = document.getElementById('regModal');
+            const treeModal = document.getElementById('treeModal');
+            const musicToggle = document.getElementById('musicToggle');
+            const minimapDiv = document.getElementById('minimap');
+            const minimapCanvas = document.getElementById('minimapCanvas');
+            
+            function saveGame() { gameByNation[currentNation] = { credits: game.credits, xp: game.xp, ownedTanks: [...game.ownedTanks], currentTankId: game.currentTankId }; localStorage.setItem('wot_save_all', JSON.stringify(gameByNation)); localStorage.setItem('wot_nickname', game.nickname); }
+            function loadGame() { const saved = localStorage.getItem('wot_save_all'); if(saved) { try { const data = JSON.parse(saved); for(let n in data) if(gameByNation[n]) Object.assign(gameByNation[n], data[n]); } catch(e){} } game.nickname = localStorage.getItem('wot_nickname') || null; Object.assign(game, gameByNation[currentNation]); }
+            function updateUI() { if(game.nickname) nicknameSpan.innerText = game.nickname; xpSpan.innerText = Math.floor(game.xp); creditsSpan.innerText = Math.floor(game.credits); const tank = currentTanksDB.find(t=>t.id===game.currentTankId); currentTankSpan.innerText = tank ? tank.name : currentTanksDB[0].name; if(inGarage) { maxHp = tank ? tank.hpBase : 250; currentHp = maxHp; hpSpan.innerText = currentHp; maxHpSpan.innerText = maxHp; } }
+            function switchNation(nation) { if(battleActive) { alert("Нельзя сменить нацию во время боя!"); return; } currentNation = nation; currentTanksDB = TANKS_BY_NATION[currentNation]; Object.assign(game, gameByNation[currentNation]); saveGame(); updateUI(); renderTree(); document.querySelectorAll('.nation-btn').forEach(btn => { if(btn.dataset.nation === nation) btn.classList.add('active'); else btn.classList.remove('active'); }); if(inGarage) updateGarage(); }
+            function canResearch(tank) { if(game.ownedTanks[tank.id]) return false; if(tank.prevId !== null && !game.ownedTanks[tank.prevId]) return false; return (game.xp >= tank.xpCost && game.credits >= tank.creditCost); }
+            function researchTank(id) { const tank = currentTanksDB.find(t=>t.id===id); if(!tank || game.ownedTanks[id]) return false; if(tank.prevId!==null && !game.ownedTanks[tank.prevId]) { alert(`Нужно исследовать ${currentTanksDB[tank.prevId].name} сначала!`); return false; } if(game.xp < tank.xpCost || game.credits < tank.creditCost) { alert(`Не хватает ресурсов!`); return false; } game.xp -= tank.xpCost; game.credits -= tank.creditCost; game.ownedTanks[id] = true; saveGame(); updateUI(); renderTree(); if(inGarage) updateGarage(); return true; }
+            function selectTank(id) { if(game.ownedTanks[id]) { game.currentTankId = id; saveGame(); updateUI(); if(inGarage) { const t = currentTanksDB.find(t=>t.id===id); maxHp = t.hpBase; currentHp = maxHp; hpSpan.innerText = currentHp; maxHpSpan.innerText = maxHp; } renderTree(); if(inGarage) updateGarage(); } }
+            function renderTree() { const container = document.getElementById('tanksTreeList'); const treeNationTabs = document.getElementById('treeNationTabs'); if(!container) return; treeNationTabs.innerHTML = ''; for(let n in NATIONS) { const tab = document.createElement('div'); tab.className = 'nation-tab' + (currentNation === n ? ' active' : ''); tab.innerText = NATIONS[n].name; tab.onclick = () => { currentNation = n; currentTanksDB = TANKS_BY_NATION[n]; Object.assign(game, gameByNation[n]); updateUI(); renderTree(); if(inGarage) updateGarage(); }; treeNationTabs.appendChild(tab); } document.getElementById('treeTitle').innerText = NATIONS[currentNation].title; container.innerHTML = ''; currentTanksDB.forEach(tank => { const owned = game.ownedTanks[tank.id]; const isCurrent = game.currentTankId === tank.id; const div = document.createElement('div'); div.className = 'tank-row'; div.innerHTML = `<div><span style="font-weight:bold;">${tank.name} (${tank.tier} ур.)</span> ${owned ? '<span class="owned-label">✔ Изучен</span>' : ''} ${isCurrent ? '<span class="owned-label" style="background:#c9852c;">Активный</span>' : ''}<br><span>💪 ${tank.hpBase} ❤️ | 🔧 ${tank.xpCost} опыта / ${tank.creditCost} кредитов</span></div>`; const actions = document.createElement('div'); if(!owned) { const btn = document.createElement('button'); btn.innerText = '🔬 Исследовать'; btn.className = 'tiny-btn tiny-btn-research'; if(!canResearch(tank)) { btn.disabled=true; btn.style.opacity=0.5; } btn.onclick = () => researchTank(tank.id); actions.appendChild(btn); } else if(!isCurrent) { const btn = document.createElement('button'); btn.innerText = '🎮 Выбрать'; btn.className = 'tiny-btn'; btn.onclick = () => selectTank(tank.id); actions.appendChild(btn); } else { const span = document.createElement('span'); span.innerText = '✅ В бою'; span.style.background='#7f612d'; span.style.padding='5px 15px'; span.style.borderRadius='30px'; actions.appendChild(span); } div.appendChild(actions); container.appendChild(div); }); }
+            
+            function init3D() {
+                scene = new THREE.Scene(); scene.background = new THREE.Color(0x1a2a1a);
+                camera = new THREE.PerspectiveCamera(45, window.innerWidth/window.innerHeight, 0.1, 1000);
+                renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight); renderer.shadowMap.enabled = true;
+                document.body.appendChild(renderer.domElement);
+                buildGarage();
+            }
+            function clearScene() { while(scene.children.length > 0) scene.remove(scene.children[0]); const ambient = new THREE.AmbientLight(0x5a6a4a); const light = new THREE.DirectionalLight(0xfff5d0, 1); light.position.set(5, 12, 4); scene.add(ambient); scene.add(light); }
+            function buildGarage() {
+                clearScene();
+                const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ color: 0x3a4a2a, roughness: 0.7 }));
+                floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+                const wallMat = new THREE.MeshStandardMaterial({ color: 0x5a5a4a });
+                for(let i=-5; i<=5; i+=4) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, 0.5), wallMat); col.position.set(i, 2, -4.5); col.castShadow=true; scene.add(col); }
+                const boxMat = new THREE.MeshStandardMaterial({ color: 0x8a6a4a });
+                const boxPositions = [[-4, 3.2], [-2, 3.5], [0, 3.5], [2, 3.2], [4, 3]];
+                for(let i=0; i<boxPositions.length; i++) { const box = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), boxMat); box.position.set(boxPositions[i][0], 0.3, boxPositions[i][1]); box.castShadow=true; scene.add(box); }
+                camera.position.set(5, 3, 8); camera.lookAt(0,0,0);
+                inGarage = true; battleActive = false;
+                updateGarage();
+            }
+            function createGarageTank(type, color) {
+                const group = new THREE.Group();
+                let bodyGeo = type==="light"?new THREE.BoxGeometry(1.0,0.45,1.6):type==="medium"?new THREE.BoxGeometry(1.2,0.55,1.8):new THREE.BoxGeometry(1.4,0.7,2.0);
+                const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, metalness: 0.6 }));
+                body.position.y = 0.25; body.castShadow = true; group.add(body);
+                const turretGeo = type==="light"?new THREE.CylinderGeometry(0.65,0.65,0.35,6):type==="medium"?new THREE.CylinderGeometry(0.75,0.75,0.45,8):new THREE.CylinderGeometry(0.9,0.9,0.55,8);
+                const turret = new THREE.Mesh(turretGeo, new THREE.MeshStandardMaterial({ color: 0x7a5a3a }));
+                turret.position.y = 0.6; turret.castShadow = true; group.add(turret);
+                const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,1.2), new THREE.MeshStandardMaterial({ color: 0xaa7a3a }));
+                gun.rotation.x = Math.PI/2; gun.position.set(0,0.05,0.85); turret.add(gun);
+                group.position.set(0,0,0);
+                return group;
+            }
+            function updateGarage() {
+                if(playerTank && scene.getObjectById(playerTank.id)) scene.remove(playerTank);
+                const tankData = currentTanksDB.find(t=>t.id===game.currentTankId);
+                if(tankData) playerTank = createGarageTank(tankData.modelType, NATIONS[currentNation].tankColor);
+                if(playerTank) scene.add(playerTank);
+                camera.position.set(5, 3, 8); camera.lookAt(0,0,0);
+                inGarage = true; battleActive = false;
+            }
+            
+            function buildBattleMap() {
+                clearScene();
+                scene.background = new THREE.Color(0x2a3a1a);
+                scene.fog = new THREE.FogExp2(0x2a3a1a, 0.008);
+                camera.position.set(12, 7, 16);
+                const ground = new THREE.Mesh(new THREE.PlaneGeometry(50, 50), new THREE.MeshStandardMaterial({ color: 0x5a8a3a, roughness: 0.9 }));
+                ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+                for(let i=0;i<600;i++) { const blade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.1), new THREE.MeshStandardMaterial({ color: 0x6a9a4a })); blade.position.set((Math.random()-0.5)*48, 0.06, (Math.random()-0.5)*48); blade.castShadow=false; scene.add(blade); }
+                obstacles = [];
+                const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7a6a, roughness: 0.8 });
+                for(let i=0;i<30;i++) { const size = 0.35 + Math.random()*0.6; const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(size), rockMat); let x = (Math.random() - 0.5) * 38; let z = (Math.random() - 0.5) * 38; rock.position.set(x, size*0.5, z); rock.castShadow=true; scene.add(rock); obstacles.push({ radius: size*0.7, pos: new THREE.Vector2(x,z) }); }
+            }
+            
+            function createBattleTank(type, color, x, z, name, hp, maxhp) {
+                const group = new THREE.Group();
+                let bodyGeo = type==="light"?new THREE.BoxGeometry(1.0,0.45,1.6):type==="medium"?new THREE.BoxGeometry(1.2,0.55,1.8):new THREE.BoxGeometry(1.4,0.7,2.0);
+                const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
+                body.position.y = 0.25; body.castShadow = true; group.add(body);
+                const turretGeo = type==="light"?new THREE.CylinderGeometry(0.65,0.65,0.35,6):type==="medium"?new THREE.CylinderGeometry(0.75,0.75,0.45,8):new THREE.CylinderGeometry(0.9,0.9,0.55,8);
+                const turret = new THREE.Mesh(turretGeo, new THREE.MeshStandardMaterial({ color: 0x7a5a3a }));
+                turret.position.y = 0.6; group.add(turret);
+                const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.18,1.2), new THREE.MeshStandardMaterial({ color: 0xaa7a3a }));
+                gun.rotation.x = Math.PI/2; gun.position.set(0,0.05,0.85); turret.add(gun);
+                group.position.set(x,0,z);
+                const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 64;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = "#1a1a1acc"; ctx.fillRect(0,0,canvas.width,canvas.height);
+                ctx.font = 'Bold 18px "Segoe UI"'; ctx.fillStyle = "#ffcc77"; ctx.textAlign = 'center';
+                ctx.fillText(`${name} ❤️ ${Math.floor(hp)}/${maxhp}`, canvas.width/2, 35);
+                const texture = new THREE.CanvasTexture(canvas);
+                const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture }));
+                sprite.scale.set(2.2, 0.55, 1); sprite.position.y = 1.3;
+                group.add(sprite);
+                return { mesh: group, turret, hp, maxhp, name, label: sprite, lastAttack:0 };
+            }
+            
+            function updateTankLabel(sprite, name, hp, maxhp) {
+                if(!sprite) return;
+                const canvas = sprite.material.map.image;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = "#1a1a1acc"; ctx.fillRect(0,0,canvas.width,canvas.height);
+                ctx.font = 'Bold 18px "Segoe UI"'; ctx.fillStyle = "#ffcc77"; ctx.textAlign = 'center';
+                ctx.fillText(`${name} ❤️ ${Math.floor(hp)}/${maxhp}`, canvas.width/2, 35);
+                sprite.material.map.needsUpdate = true;
+            }
+            
+            function getEnemiesByTier(playerTier) {
+                const pool = {1:[{type:"light",color:0x8b7a5c,name:"БТ-7",hp:200}],2:[{type:"light",color:0x8b7a5c,name:"Pz.II",hp:230}],3:[{type:"medium",color:0x7c8a4c,name:"Т-46",hp:280}],4:[{type:"medium",color:0x7c8a4c,name:"Т-28",hp:350}],5:[{type:"heavy",color:0x6a6a4a,name:"КВ-1",hp:450}],6:[{type:"heavy",color:0x6a6a4a,name:"Т-34-85",hp:500}],7:[{type:"heavy",color:0x6a6a4a,name:"ИС",hp:580}],8:[{type:"heavy",color:0x6a6a4a,name:"ИС-3",hp:650}],9:[{type:"heavy",color:0x6a6a4a,name:"Т-10",hp:750}],10:[{type:"heavy",color:0x6a6a4a,name:"ИС-7",hp:850}]};
+                let list = [];
+                for(let i=0;i<3;i++) list.push({...pool[playerTier][0], name:pool[playerTier][0].name+" "+(i+1)});
+                return list;
+            }
+            
+            function startBattle() {
+                if(battleActive || isBattleStarting) {
+                    alert("Бой уже идёт или запускается!");
+                    return;
+                }
+                isBattleStarting = true;
+                
+                const tankData = currentTanksDB.find(t=>t.id===game.currentTankId);
+                if(tankData) {
+                    maxHp = tankData.hpBase;
+                    currentHp = maxHp;
+                    hpSpan.innerText = currentHp;
+                    maxHpSpan.innerText = maxHp;
+                }
+                
+                const enemiesList = getEnemiesByTier(tankData.tier);
+                inGarage = false;
+                buildBattleMap();
+                currentBattleStats = { damageDone: 0, hits: 0, shots: 0, enemiesKilled: 0 };
+                const tData = currentTanksDB.find(t=>t.id===game.currentTankId);
+                const nationColor = NATIONS[currentNation].tankColor;
+                playerTank = createBattleTank(tData.modelType, nationColor, 0, 2, tData.name, currentHp, maxHp);
+                scene.add(playerTank.mesh);
+                const positions = [[-4, -3], [4.5, -2], [-2, -5.5], [5, -4.5]];
+                for(let i=0;i<Math.min(enemiesList.length,4);i++) {
+                    const e = enemiesList[i];
+                    const bot = createBattleTank(e.type, e.color, positions[i][0], positions[i][1], e.name, e.hp, e.hp);
+                    scene.add(bot.mesh);
+                    enemies.push(bot);
+                }
+                let countdown = 10;
+                centerTimerDiv.innerText = `⚔️ ${countdown} сек`;
+                centerTimerDiv.style.background = "#8a2a2acc";
+                battleActive = false;
+                if(tickInterval) clearInterval(tickInterval);
+                tickInterval = setInterval(() => { if(countdown>0 && window.playTick) window.playTick(); }, 1000);
+                countdownInterval = setInterval(() => {
+                    countdown--;
+                    centerTimerDiv.innerText = `⚔️ ${countdown} сек`;
+                    if(countdown <= 0) {
+                        clearInterval(countdownInterval); clearInterval(tickInterval);
+                        centerTimerDiv.innerText = '🔥 БОЙ! 1:30';
+                        centerTimerDiv.style.background = "#aa3333cc";
+                        battleActive = true;
+                        isBattleStarting = false;
+                        const startTime = Date.now();
+                        battleTimer = setInterval(() => {
+                            if(!battleActive) return;
+                            const rem = 90 - Math.floor((Date.now()-startTime)/1000);
+                            if(rem <= 0) endBattle(true);
+                            else centerTimerDiv.innerText = `⏱️ ${Math.floor(rem/60)}:${(rem%60).toString().padStart(2,'0')}`;
+                        }, 500);
+                    }
+                }, 1000);
+            }
+            
+            function endBattle(isWin) {
+                if(!battleActive && !isBattleStarting) return;
+                battleActive = false; isBattleStarting = false; inGarage = true;
+                if(battleTimer) clearInterval(battleTimer);
+                if(countdownInterval) clearInterval(countdownInterval);
+                if(tickInterval) clearInterval(tickInterval);
+                const gainXP = isWin ? 350 + Math.random()*250 : 100 + Math.random()*150;
+                const gainCred = isWin ? 600 + Math.random()*500 : 200 + Math.random()*250;
+                game.xp += gainXP; game.credits += gainCred; saveGame(); updateUI();
+                const overlay = document.createElement('div'); overlay.className = 'result-overlay';
+                overlay.innerHTML = `<div class="result-card"><div class="result-header ${isWin ? 'victory' : 'defeat'}"><div class="result-title">${isWin ? 'ПОБЕДА!' : 'ПОРАЖЕНИЕ'}</div><div class="result-sub">${isWin ? 'Все враги уничтожены' : 'Ваш танк уничтожен'}</div></div><div class="reward-stats"><div class="reward-item"><div class="reward-value">+${Math.floor(gainXP)}</div><div class="reward-label">Опыт</div></div><div class="reward-item"><div class="reward-value">+${Math.floor(gainCred)}</div><div class="reward-label">Кредиты</div></div></div><div class="battle-stats"><div class="stat-row"><span>🎯 Попадания/Выстрелы:</span><span>${currentBattleStats.hits}/${currentBattleStats.shots || 1} (${currentBattleStats.shots ? Math.round(currentBattleStats.hits/currentBattleStats.shots*100) : 0}%)</span></div><div class="stat-row"><span>💥 Урон:</span><span>${currentBattleStats.damageDone}</span></div><div class="stat-row"><span>🗡️ Уничтожено:</span><span>${currentBattleStats.enemiesKilled}</span></div></div><button class="close-result">В АНГАР</button></div>`;
+                document.body.appendChild(overlay);
+                overlay.querySelector('.close-result').onclick = () => {
+                    overlay.remove();
+                    centerTimerDiv.innerText = '⚔️ ГОТОВ';
+                    centerTimerDiv.style.background = "#000000cc";
+                    buildGarage();
+                    updateGarage();
+                    enemies = [];
+                    playerTank = null;
+                };
+                centerTimerDiv.innerText = isWin ? '🏆 ПОБЕДА!' : '💀 ПОРАЖЕНИЕ';
+                setTimeout(() => { if(!battleActive && inGarage) centerTimerDiv.innerText = '⚔️ ГОТОВ'; }, 3000);
+            }
+            
+            function checkCollision(x, z, rad=0.8) { 
+                if(Math.abs(x) > 18 || Math.abs(z) > 18) return true;
+                for(let o of obstacles) if(Math.hypot(x-o.pos.x, z-o.pos.y) < rad+o.radius+0.15) return true;
+                return false; 
+            }
+            
+            function updateMinimap() {
+                if(!minimapCtx || !battleActive) return;
+                const ctx = minimapCtx;
+                ctx.fillStyle = "#1a3a1a"; ctx.fillRect(0,0,200,200);
+                ctx.fillStyle = "#8a6a4a";
+                for(let o of obstacles) { const x = (o.pos.x + 20) * 5; const y = (o.pos.z + 20) * 5; if(x>=0 && x<200 && y>=0 && y<200) ctx.fillRect(x, y, 3,3); }
+                if(playerTank && playerTank.mesh) { ctx.fillStyle = "#88ff88"; const px = (playerTank.mesh.position.x + 20) * 5; const py = (playerTank.mesh.position.z + 20) * 5; ctx.beginPath(); ctx.arc(px, py, 6, 0, 2*Math.PI); ctx.fill(); }
+                for(let e of enemies) { ctx.fillStyle = "#ff8888"; const ex = (e.mesh.position.x + 20) * 5; const ey = (e.mesh.position.z + 20) * 5; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, 2*Math.PI); ctx.fill(); }
+            }
+            
+            let keys = {}, mouseDown = false;
+            window.addEventListener('keydown', e => { if(battleActive) keys[e.code]=true; if(e.code === 'KeyM') { minimapVisible = !minimapVisible; minimapDiv.classList.toggle('hidden', !minimapVisible); } });
+            window.addEventListener('keyup', e => { delete keys[e.code]; });
+            window.addEventListener('mousedown', e => { if(battleActive && e.button===0) mouseDown=true; });
+            window.addEventListener('mouseup', e => { if(e.button===0) mouseDown=false; });
+            window.addEventListener('mousemove', e => { mouseX = (e.clientX / renderer.domElement.clientWidth)*2-1; mouseY = -(e.clientY / renderer.domElement.clientHeight)*2+1; });
+            
+            function getMouseWorldDirection() { const v=new THREE.Vector2(mouseX,mouseY); const r=new THREE.Raycaster(); r.setFromCamera(v,camera); const p=new THREE.Plane(new THREE.Vector3(0,1,0),0); const tp=new THREE.Vector3(); if(r.ray.intersectPlane(p,tp)) return tp; return null; }
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                const delta = Math.min((performance.now() - (lastTimestamp||performance.now()))/1000, 0.033);
+                lastTimestamp = performance.now();
+                const nowSec = Date.now()/1000;
+                if(battleActive && playerTank && playerTank.mesh) {
+                    let nx=playerTank.mesh.position.x, nz=playerTank.mesh.position.z, moved=false, sp=5.5*delta;
+                    if(keys['KeyW']){ nz-=sp; moved=true; }
+                    if(keys['KeyS']){ nz+=sp; moved=true; }
+                    if(keys['KeyA']){ nx-=sp; moved=true; }
+                    if(keys['KeyD']){ nx+=sp; moved=true; }
+                    let newX = nx, newZ = nz;
+                    if(checkCollision(newX, newZ)) {
+                        if(!checkCollision(newX, playerTank.mesh.position.z)) newZ = playerTank.mesh.position.z;
+                        else if(!checkCollision(playerTank.mesh.position.x, newZ)) newX = playerTank.mesh.position.x;
+                        else { newX = playerTank.mesh.position.x; newZ = playerTank.mesh.position.z; }
+                    }
+                    playerTank.mesh.position.x = Math.min(16, Math.max(-16, newX));
+                    playerTank.mesh.position.z = Math.min(16, Math.max(-16, newZ));
+                    if(moved) playerTank.mesh.rotation.y = Math.atan2(playerTank.mesh.position.x, playerTank.mesh.position.z);
+                    const wt = getMouseWorldDirection();
+                    if(wt && playerTank.turret) { const dx=wt.x-playerTank.mesh.position.x, dz=wt.z-playerTank.mesh.position.z; playerTank.turret.rotation.y=Math.atan2(dx,dz); }
+                    updateTankLabel(playerTank.label, playerTank.name, currentHp, maxHp);
+                    if(mouseDown && (nowSec-lastAttackTime)>0.65) {
+                        lastAttackTime=nowSec; if(window.playShoot)window.playShoot(); currentBattleStats.shots++;
+                        for(let i=0;i<enemies.length;i++){
+                            if(playerTank.mesh.position.distanceTo(enemies[i].mesh.position)<3.2){
+                                let dmg=65+Math.random()*60; enemies[i].hp-=dmg; currentBattleStats.damageDone+=dmg; currentBattleStats.hits++;
+                                updateTankLabel(enemies[i].label, enemies[i].name, enemies[i].hp, enemies[i].maxhp);
+                                if(enemies[i].hp<=0){ currentBattleStats.enemiesKilled++; scene.remove(enemies[i].mesh); enemies.splice(i,1); if(enemies.length===0) endBattle(true); }
+                                break;
+                            }
+                        }
+                    }
+                    for(let i=0;i<enemies.length;i++){
+                        let e = enemies[i];
+                        let target = playerTank.mesh;
+                        let minDist = e.mesh.position.distanceTo(playerTank.mesh.position);
+                        for(let j=0;j<enemies.length;j++){
+                            if(i !== j && enemies[j].hp > 0){
+                                const d = e.mesh.position.distanceTo(enemies[j].mesh.position);
+                                if(d < minDist){ minDist = d; target = enemies[j].mesh; }
+                            }
+                        }
+                        let to = target.position.clone().sub(e.mesh.position);
+                        let dist = to.length();
+                        if(dist > 1.2){
+                            let ang = Math.atan2(to.x, to.z);
+                            let mv = 2.0 * delta;
+                            let newXb = e.mesh.position.x + Math.sin(ang) * mv;
+                            let newZb = e.mesh.position.z + Math.cos(ang) * mv;
+                            if(checkCollision(newXb, newZb)) {
+                                if(!checkCollision(newXb, e.mesh.position.z)) newZb = e.mesh.position.z;
+                                else if(!checkCollision(e.mesh.position.x, newZb)) newXb = e.mesh.position.x;
+                                else { newXb = e.mesh.position.x; newZb = e.mesh.position.z; }
+                            }
+                            e.mesh.position.x = Math.min(16, Math.max(-16, newXb));
+                            e.mesh.position.z = Math.min(16, Math.max(-16, newZb));
+                            e.mesh.rotation.y = ang;
+                            if(e.turret) e.turret.rotation.y = ang;
+                        } else if(e.turret){
+                            let angToTarget = Math.atan2(to.x, to.z);
+                            e.turret.rotation.y = angToTarget;
+                        }
+                        if((nowSec - e.lastAttack) > 1.3 && dist < 3.0){
+                            e.lastAttack = nowSec;
+                            if(window.playShoot) window.playShoot();
+                            if(target === playerTank.mesh){
+                                let dmg = 25 + Math.random()*40;
+                                currentHp = Math.max(0, currentHp - dmg);
+                                hpSpan.innerText = Math.floor(currentHp);
+                                updateTankLabel(playerTank.label, playerTank.name, currentHp, maxHp);
+                                if(currentHp <= 0) endBattle(false);
+                            } else {
+                                for(let j=0;j<enemies.length;j++){
+                                    if(enemies[j].mesh === target && enemies[j].hp > 0){
+                                        let dmg = 30 + Math.random()*45;
+                                        enemies[j].hp -= dmg;
+                                        updateTankLabel(enemies[j].label, enemies[j].name, enemies[j].hp, enemies[j].maxhp);
+                                        if(enemies[j].hp <= 0){ scene.remove(enemies[j].mesh); enemies.splice(j,1); }
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    let offset = new THREE.Vector3(-4,3.5,6);
+                    camera.position.lerp(playerTank.mesh.position.clone().add(offset), 0.1);
+                    camera.lookAt(playerTank.mesh.position);
+                    updateMinimap();
+                } else if(!battleActive && inGarage) {
+                    camera.position.lerp(new THREE.Vector3(5,3,8), 0.05);
+                    camera.lookAt(0,0,0);
+                }
+                if(renderer && scene && camera) renderer.render(scene, camera);
+            }
+            
+            function init() {
+                loadGame(); updateUI(); init3D(); updateGarage(); renderTree(); initAudio();
+                minimapCtx = minimapCanvas.getContext('2d');
+                if(game.nickname && game.nickname.trim() !== "") regModal.style.display = "none";
+                else regModal.style.display = "flex";
+                document.getElementById('confirmRegBtn').onclick = () => { 
+                    let nick = document.getElementById('nickInput').value.trim(); 
+                    if(nick === "") nick = "Танкист"; 
+                    game.nickname = nick; 
+                    localStorage.setItem('wot_nickname', nick); 
+                    saveGame(); 
+                    updateUI(); 
+                    regModal.style.display = "none"; 
+                };
+                document.getElementById('battleBtn').onclick = () => { 
+                    if(!game.nickname) { 
+                        alert("Сначала регистрация!"); 
+                        regModal.style.display = "flex"; 
+                        return; 
+                    } 
+                    if(battleActive || isBattleStarting) { 
+                        alert("Бой уже идёт!"); 
+                        return; 
+                    } 
+                    startBattle(); 
+                };
+                document.getElementById('openTreeBtn').onclick = () => { renderTree(); treeModal.style.display = "flex"; };
+                document.getElementById('closeTreeBtn').onclick = () => { treeModal.style.display = "none"; };
+                treeModal.addEventListener('click', (e) => { if(e.target === treeModal) treeModal.style.display = "none"; });
+                document.querySelectorAll('.nation-btn').forEach(btn => { btn.onclick = () => switchNation(btn.dataset.nation); });
+                musicToggle.onclick = () => { musicEnabled = !musicEnabled; musicToggle.innerText = musicEnabled ? "🎵 Музыка" : "🔇 Музыка"; if(!musicEnabled && musicLoop) clearTimeout(musicLoop); else if(musicEnabled && audioCtx) { if(musicLoop) clearTimeout(musicLoop); initAudio(); } };
+                window.addEventListener('resize', () => {
+                    if(renderer) renderer.setSize(window.innerWidth, window.innerHeight);
+                    if(camera) { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); }
+                });
+                animate();
+            }
+            init();
+        })();
+    </script>
+</body>
+</html>
